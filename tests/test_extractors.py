@@ -33,6 +33,7 @@ def test_smard_rows_per_day(fetcher, source, day, hours):
 @pytest.mark.parametrize(("day", "hours"), [(NORMAL, 24), (SPRING, 23), (AUTUMN, 25)])
 def test_open_meteo_rows_per_day(fetcher, day, hours):
     records, urls = extract("open_meteo", day, fetcher)
+    assert urls and "open-meteo.com" in urls[0]
     assert len(records) == hours * len(WEATHER_LOCATIONS)
     assert {r.location for r in records} == {loc.name for loc in WEATHER_LOCATIONS}
     assert isinstance(records[0], WeatherRecord)
