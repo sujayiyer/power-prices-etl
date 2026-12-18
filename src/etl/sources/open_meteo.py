@@ -33,8 +33,9 @@ def request_for(day: date, today: date | None = None) -> tuple[str, dict[str, st
         month_end = day.replace(day=calendar.monthrange(day.year, day.month)[1])
         start, end = month_start - timedelta(days=1), min(month_end, cutoff)
     else:
+        # One request for the whole recent window (cached), not one per day.
         url = OPEN_METEO_FORECAST_URL
-        start, end = day - timedelta(days=1), day
+        start, end = cutoff, max(day, today - timedelta(days=1))
     params = {
         "latitude": ",".join(f"{loc.latitude}" for loc in WEATHER_LOCATIONS),
         "longitude": ",".join(f"{loc.longitude}" for loc in WEATHER_LOCATIONS),

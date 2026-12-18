@@ -85,7 +85,9 @@ def test_open_meteo_uses_archive_for_old_days_and_forecast_for_recent():
     assert "archive-api" in url and params["start_date"] == "2024-02-29"
     url, params = request_for(date(2024, 5, 30), today=date(2024, 6, 1))
     assert "api.open-meteo.com/v1/forecast" in url
-    assert (params["start_date"], params["end_date"]) == ("2024-05-29", "2024-05-30")
+    assert (params["start_date"], params["end_date"]) == ("2024-05-25", "2024-05-31")
+    # Every recent day maps to the same request, so a run fetches it once.
+    assert request_for(date(2024, 5, 27), today=date(2024, 6, 1)) == (url, params)
 
 
 def test_unknown_source_is_rejected():
