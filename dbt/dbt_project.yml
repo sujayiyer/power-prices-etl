@@ -1,0 +1,48 @@
+name: de_power_market
+version: "1.0.0"
+config-version: 2
+profile: de_power_market
+require-dbt-version: [">=1.9.0", "<2.0.0"]
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+analysis-paths: ["analyses"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  dim_date_start: "2015-01-01"
+  dim_date_end: "2030-12-31"
+  peak_hour_start: 8   # 08:00 local, inclusive
+  peak_hour_end: 20    # 20:00 local, exclusive
+
+models:
+  de_power_market:
+    # Full tables everywhere: CREATE TABLE AS SELECT works in the BigQuery sandbox (no DML)
+    # and on DuckDB alike.
+    +materialized: table
+    staging:
+      +schema: staging
+    intermediate:
+      +schema: intermediate
+    marts:
+      +schema: marts
+    reports:
+      +schema: reports
+
+seeds:
+  de_power_market:
+    +schema: seeds
+    de_public_holidays:
+      +column_types:
+        holiday_date: date
+
+data_tests:
+  de_power_market:
+    +store_failures: false
+
+flags:
+  send_anonymous_usage_stats: false
+  duckdb_float_as_double: true

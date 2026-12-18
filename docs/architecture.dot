@@ -1,0 +1,28 @@
+// Source for architecture.png:  dot -Tpng -Gdpi=160 docs/architecture.dot -o docs/architecture.png
+digraph G {
+  rankdir=LR; bgcolor="white"; pad=0.3; nodesep=0.35; ranksep=0.55;
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, color="#999999", fillcolor="#f5f5f5", penwidth=1];
+  edge [fontname="Helvetica", fontsize=9, color="#666666", fontcolor="#666666"];
+
+  subgraph cluster_src { label="Sources (no key)"; fontname="Helvetica"; fontsize=10; color="#dddddd"; style=rounded;
+    smard [label="SMARD\nprices · load · generation"];
+    om [label="Open-Meteo\nwind · sun · temperature"];
+  }
+  extract [label="Python extract\nhttpx + tenacity\npydantic + pandera", fillcolor="#e3eefb", color="#257de0"];
+  raw [label="data/raw/<source>/date=…/\npart.parquet + _manifest.json\n(committed, source of truth)", shape=folder, fillcolor="#fff4e0", color="#f2a600"];
+
+  subgraph cluster_prod { label="Production: GitHub Actions, daily 06:17 UTC"; fontname="Helvetica"; fontsize=10; color="#dddddd"; style=rounded;
+    bq [label="BigQuery sandbox\nraw.* load jobs\nWRITE_TRUNCATE, keyless (WIF)", fillcolor="#e3eefb", color="#257de0"];
+    dbt_bq [label="dbt build\nstaging → intermediate\n→ marts → reports"];
+    looker [label="Looker Studio\ndashboard", fillcolor="#e0f5ef", color="#00b894"];
+  }
+  subgraph cluster_ci { label="CI and local"; fontname="Helvetica"; fontsize=10; color="#dddddd"; style=rounded;
+    duck [label="DuckDB\nsame raw tables", fillcolor="#e3eefb", color="#257de0"];
+    dbt_duck [label="same dbt models\n+ tests"];
+    pages [label="GitHub Pages\ndbt docs + static report", fillcolor="#e0f5ef", color="#00b894"];
+  }
+  smard -> extract; om -> extract;
+  extract -> raw [label="validate, land"];
+  raw -> bq [label="full reload"]; bq -> dbt_bq -> looker;
+  raw -> duck [label="full reload"]; duck -> dbt_duck -> pages;
+}

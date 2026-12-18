@@ -1,0 +1,71 @@
+name: ci
+
+# Every push and pull request, DuckDB only: no cloud access and no secrets.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ETL_DUCKDB_PATH: ${{ github.workspace }}/data/ci.duckdb
+  DBT_PROFILES_DIR: ${{ github.workspace }}/dbt
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # gitleaks scans history
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: uv sync
+        run: uv sync --frozen
+
+      - name: ruff
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+
+      - name: gitleaks
+        run: uv run pre-commit run gitleaks --all-files
+
+      - name: dbt deps
+        working-directory: dbt
+        run: uv run dbt deps
+
+      - name: sqlfluff lint
+        run: uv run sqlfluff lint dbt/models dbt/tests
+
+      - name: pytest
+        run: uv run pytest
+
+      - name: Load the 14-day fixture dataset into DuckDB
+        run: uv run etl load --target duckdb --raw-dir tests/fixtures/raw
+
+      - name: dbt build on DuckDB
+        working-directory: dbt
+        run: uv run dbt build --target duckdb
+
+      - name: Job summary
+        if: always()
+        run: uv run python scripts/job_summary.py --title "CI: dbt build on DuckDB (fixtures)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload dbt results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dbt-run-results-ci
+          path: dbt/target/run_results.json
+          if-no-files-found: ignore
