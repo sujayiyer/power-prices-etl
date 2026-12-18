@@ -1,0 +1,12 @@
+{
+  "date": "2026-08-01",
+  "extracted_at": "2026-12-18T23:45:30+00:00",
+  "file": "smard_prices/date=2026-08-01/part.parquet",
+  "row_count": 24,
+  "sha256": "d771047668384f3653fd7fbc8e81985e9c3f656ec0adbb7b4140e71d755d249f",
+  "source": "smard_prices",
+  "source_urls": [
+    "https://www.smard.de/app/chart_data/4169/DE-LU/index_hour.json",
+    "https://www.smard.de/app/chart_data/4169/DE-LU/4169_DE-LU_hour_1785103200000.json"
+  ]
+}

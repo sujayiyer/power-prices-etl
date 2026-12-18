@@ -1,0 +1,11 @@
+{
+  "date": "2025-08-28",
+  "extracted_at": "2026-12-18T23:46:42+00:00",
+  "file": "open_meteo/date=2025-08-28/part.parquet",
+  "row_count": 120,
+  "sha256": "2a79b83b17d3c5a0fa7ca16a9f0e482d033346847ccdd7e38cffca77eec5a4b7",
+  "source": "open_meteo",
+  "source_urls": [
+    "https://archive-api.open-meteo.com/v1/archive?latitude=53.55%2C52.52%2C50.94%2C50.11%2C48.14&longitude=9.99%2C13.41%2C6.96%2C8.68%2C11.58&hourly=temperature_2m%2Cwind_speed_100m%2Cshortwave_radiation%2Csunshine_duration&start_date=2025-07-31&end_date=2025-08-31&timezone=GMT&wind_speed_unit=ms"
+  ]
+}

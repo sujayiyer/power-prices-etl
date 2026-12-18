@@ -1,0 +1,12 @@
+{
+  "date": "2026-10-22",
+  "extracted_at": "2026-12-18T23:46:05+00:00",
+  "file": "smard_load/date=2026-10-22/part.parquet",
+  "row_count": 24,
+  "sha256": "dd9a8a6200b32d544bfdd6ba82e0a3f9949148b254e8d667ef91d75da33cc05f",
+  "source": "smard_load",
+  "source_urls": [
+    "https://www.smard.de/app/chart_data/410/DE/index_hour.json",
+    "https://www.smard.de/app/chart_data/410/DE/410_DE_hour_1792360800000.json"
+  ]
+}
