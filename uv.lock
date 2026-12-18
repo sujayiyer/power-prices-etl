@@ -478,6 +478,7 @@ dependencies = [
     { name = "duckdb" },
     { name = "google-cloud-bigquery" },
     { name = "httpx" },
+    { name = "matplotlib" },
     { name = "pandas" },
     { name = "pandera" },
     { name = "pyarrow" },
@@ -493,7 +494,6 @@ snowflake = [
 [package.dev-dependencies]
 dev = [
     { name = "holidays" },
-    { name = "matplotlib" },
     { name = "pre-commit" },
     { name = "pytest" },
     { name = "ruff" },
@@ -510,6 +510,7 @@ requires-dist = [
     { name = "duckdb", specifier = ">=1.1" },
     { name = "google-cloud-bigquery", specifier = ">=3.25" },
     { name = "httpx", specifier = ">=0.27" },
+    { name = "matplotlib", specifier = ">=3.9" },
     { name = "pandas", specifier = ">=2.2" },
     { name = "pandera", specifier = ">=0.20" },
     { name = "pyarrow", specifier = ">=16" },
@@ -521,7 +522,6 @@ provides-extras = ["snowflake"]
 [package.metadata.requires-dev]
 dev = [
     { name = "holidays", specifier = ">=0.60" },
-    { name = "matplotlib", specifier = ">=3.9" },
     { name = "pre-commit", specifier = ">=3.8" },
     { name = "pytest", specifier = ">=8" },
     { name = "ruff", specifier = ">=0.6" },

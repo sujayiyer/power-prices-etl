@@ -16,6 +16,7 @@ dependencies = [
     "dbt-core>=1.9,<2",
     "dbt-duckdb>=1.9",
     "dbt-bigquery>=1.9",
+    "matplotlib>=3.9",
 ]
 
 [project.optional-dependencies]
@@ -30,7 +31,6 @@ dev = [
     "ruff>=0.6",
     "sqlfluff>=3.2",
     "pre-commit>=3.8",
-    "matplotlib>=3.9",
     "holidays>=0.60",
     "sqlfluff-templater-dbt>=4.6.1",
 ]

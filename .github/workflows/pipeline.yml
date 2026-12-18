@@ -1,0 +1,124 @@
+name: pipeline
+
+# Daily at 06:17 UTC: extract the last 3 days, commit the Parquet files, reload BigQuery,
+# dbt build. Run it by hand with start_date/end_date to backfill a range.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+    inputs:
+      start_date:
+        description: "Backfill start, YYYY-MM-DD (empty: the last 3 days)"
+        required: false
+        default: ""
+      end_date:
+        description: "Backfill end, YYYY-MM-DD (empty: yesterday)"
+        required: false
+        default: ""
+
+# Never two runs at once: they would race on the data commit and the table reloads.
+concurrency:
+  group: pipeline
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  GCP_PROJECT: ${{ vars.GCP_PROJECT }}
+  BQ_LOCATION: ${{ vars.BQ_LOCATION || 'EU' }}
+  DBT_PROFILES_DIR: ${{ github.workspace }}/dbt
+
+jobs:
+  pipeline:
+    # Only on main of the original repository: forks and pull requests never run this.
+    if: github.ref == 'refs/heads/main' && !github.event.repository.fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write # commit new Parquet files back to the repo
+      id-token: write # Workload Identity Federation: short-lived Google token, no key file
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: uv sync
+        run: uv sync --frozen
+
+      - name: Work out the date range
+        id: range
+        env:
+          START: ${{ inputs.start_date }}
+          END: ${{ inputs.end_date }}
+        run: |
+          if [ -n "$START" ]; then
+            END="${END:-$(TZ=Europe/Berlin date -d yesterday +%F)}"
+            echo "args=--start $START --end $END" >> "$GITHUB_OUTPUT"
+            echo "label=backfill $START..$END" >> "$GITHUB_OUTPUT"
+          else
+            echo "args=--last-days 3" >> "$GITHUB_OUTPUT"
+            echo "label=daily (last 3 days)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 1. Extract to Parquet
+        run: uv run etl extract ${{ steps.range.outputs.args }}
+
+      - name: 2. Validate (pandera)
+        run: uv run etl validate ${{ steps.range.outputs.args }}
+
+      - name: 3. Commit new or changed Parquet files and manifests
+        env:
+          LABEL: ${{ steps.range.outputs.label }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/raw
+          if git diff --cached --quiet; then
+            echo "No data changes."
+          else
+            git commit -m "data: $LABEL [skip ci]"
+            for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
+          fi
+
+      - name: Sign in to Google Cloud (Workload Identity Federation)
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          project_id: ${{ vars.GCP_PROJECT }}
+
+      - name: 4. Load raw tables to BigQuery and compare counts
+        run: uv run etl load --target bigquery | tee load_results.txt
+
+      - name: dbt deps
+        working-directory: dbt
+        run: uv run dbt deps
+
+      - name: 5. dbt build on BigQuery
+        working-directory: dbt
+        run: uv run dbt build --target bigquery
+
+      - name: Source freshness (warn only)
+        working-directory: dbt
+        run: uv run dbt source freshness --target bigquery --output target/sources.json
+
+      - name: 6. Job summary
+        if: always()
+        run: |
+          uv run python scripts/job_summary.py --title "Pipeline: ${{ steps.range.outputs.label }}" \
+            --load-results load_results.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 6. Upload run_results.json
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dbt-run-results-${{ github.run_id }}
+          path: |
+            dbt/target/run_results.json
+            dbt/target/sources.json
+            load_results.txt
+          if-no-files-found: ignore
