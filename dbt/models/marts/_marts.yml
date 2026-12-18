@@ -1,0 +1,278 @@
+version: 2
+
+# Contract column types differ by engine name, so they are chosen per target.
+# BigQuery: TIMESTAMP / FLOAT64 / INT64 / STRING / BOOL; DuckDB: TIMESTAMPTZ / DOUBLE / ...
+
+models:
+  - name: fct_power_hourly
+    description: >
+      Grain: one German market hour. Day-ahead price, grid load, generation by source, renewable share and Germany-wide weather. Keys: date_key to dim_date, hour_of_day to dim_hour. Contract enforced.
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - dbt_expectations.expect_table_row_count_to_be_between:
+          arguments:
+            min_value: 23
+            max_value: 25
+            group_by: [date_key]
+          config:
+            severity: warn
+    columns:
+      - name: hour_utc
+        description: Primary key. Start of the market hour, UTC.
+        data_type: "{{ 'timestamp' if target.type == 'bigquery' else 'timestamptz' }}"
+        data_tests:
+          - unique
+          - not_null
+      - name: date_key
+        description: German calendar date of the hour; key to dim_date.
+        data_type: date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: hour_of_day
+        description: German local hour, 0-23; key to dim_hour.
+        data_type: "{{ 'int64' if target.type == 'bigquery' else 'integer' }}"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_hour')
+                field: hour_of_day
+      - name: timestamp_local
+        description: Start of the hour in Europe/Berlin, ISO 8601 with UTC offset.
+        data_type: "{{ 'string' if target.type == 'bigquery' else 'varchar' }}"
+      - name: price_eur_mwh
+        description: Day-ahead price DE-LU, EUR/MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: -500
+                max_value: 4000
+              config:
+                severity: error
+      - name: is_negative_price
+        description: True when the day-ahead price is below zero.
+        data_type: "{{ 'bool' if target.type == 'bigquery' else 'boolean' }}"
+      - name: load_mwh
+        description: Total grid load, MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: wind_onshore_mwh
+        description: Onshore wind generation, MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: wind_offshore_mwh
+        description: Offshore wind generation, MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: solar_mwh
+        description: Solar PV generation, MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: biomass_mwh
+        description: Biomass generation, MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: hydro_mwh
+        description: Hydro generation, MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: other_renewables_mwh
+        description: Other renewables generation, MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: lignite_mwh
+        description: Lignite generation, MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: hard_coal_mwh
+        description: Hard coal generation, MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: gas_mwh
+        description: Natural gas generation, MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: nuclear_mwh
+        description: Nuclear (zero after 15 April 2023) generation, MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: pumped_storage_mwh
+        description: Pumped storage generation, MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: other_conventional_mwh
+        description: Other conventional generation, MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: wind_mwh
+        description: Onshore plus offshore wind generation, MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: total_generation_mwh
+        description: Net generation from all sources, MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: renewable_generation_mwh
+        description: Generation from renewable sources, MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: renewable_share
+        description: Renewable generation / total generation, 0-1.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+                max_value: 1
+              config:
+                severity: warn
+      - name: residual_load_mwh
+        description: Load minus wind and solar generation, MWh, i.e. what dispatchable plants and imports must cover.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: avg_temperature_2m_c
+        description: Mean temperature at 2 m over the five weather locations, degrees Celsius.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: avg_wind_speed_100m_ms
+        description: Mean wind speed at 100 m over the five locations, m/s.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: avg_shortwave_radiation_wm2
+        description: Mean shortwave radiation over the five locations, W/m² (Open-Meteo reports the average of the preceding hour).
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: avg_sunshine_duration_s
+        description: Mean sunshine seconds in the hour over the five locations.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+
+  - name: fct_generation_by_source
+    description: >
+      Grain: one hour x one energy source, for stacked generation-mix charts. Keys to dim_date, dim_hour and dim_energy_source. Contract enforced.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: hour_source_key
+        description: Primary key, UTC hour start and energy source.
+        data_type: "{{ 'string' if target.type == 'bigquery' else 'varchar' }}"
+        data_tests:
+          - unique
+          - not_null
+      - name: hour_utc
+        description: Start of the market hour, UTC.
+        data_type: "{{ 'timestamp' if target.type == 'bigquery' else 'timestamptz' }}"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fct_power_hourly')
+                field: hour_utc
+      - name: date_key
+        description: German calendar date; key to dim_date.
+        data_type: date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: hour_of_day
+        description: German local hour, 0-23; key to dim_hour.
+        data_type: "{{ 'int64' if target.type == 'bigquery' else 'integer' }}"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_hour')
+                field: hour_of_day
+      - name: energy_source
+        description: Energy source; key to dim_energy_source.
+        data_type: "{{ 'string' if target.type == 'bigquery' else 'varchar' }}"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_energy_source')
+                field: energy_source
+      - name: generation_mwh
+        description: Net generation of this source in the hour, MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+                max_value: 100000
+              config:
+                severity: error
+      - name: share_of_generation
+        description: This source's share of the hour's total generation, 0-1.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+                max_value: 1
+              config:
+                severity: warn
+
+  - name: dim_date
+    description: >
+      Calendar from 2015 to 2030 with ISO weeks, weekday names and German nationwide public holidays.
+    columns:
+      - name: date_day
+        description: Primary key, the calendar date.
+        data_tests:
+          - unique
+          - not_null
+      - name: year_number
+        description: Calendar year.
+      - name: quarter_number
+        description: Calendar quarter, 1-4.
+      - name: month_number
+        description: Calendar month, 1-12.
+      - name: month_name
+        description: English month name.
+      - name: month_start_date
+        description: First day of the month, for monthly charts.
+      - name: day_of_month
+        description: Day of the month.
+      - name: iso_year
+        description: ISO 8601 week-numbering year.
+      - name: iso_week
+        description: ISO 8601 week number.
+      - name: iso_weekday
+        description: ISO weekday, Monday = 1 to Sunday = 7.
+      - name: day_name
+        description: English weekday name.
+      - name: is_weekend
+        description: Saturday or Sunday.
+      - name: is_public_holiday
+        description: German nationwide public holiday (from the de_public_holidays seed).
+      - name: holiday_name
+        description: Name of the holiday, if any.
+      - name: is_working_day
+        description: Monday to Friday and not a public holiday.
+
+  - name: dim_hour
+    description: >
+      The 24 hours of the German local day with a peak/off-peak flag.
+    columns:
+      - name: hour_of_day
+        description: Primary key, German local hour of day, 0-23.
+        data_tests:
+          - unique
+          - not_null
+      - name: hour_label
+        description: Hour as HH:00.
+      - name: is_peak_hour
+        description: True from 08:00 to 20:00 local time (EEX peak window).
+      - name: peak_period
+        description: peak or off-peak.
+      - name: day_part
+        description: night, morning, midday or evening.
+
+  - name: dim_energy_source
+    description: >
+      SMARD generation sources with renewable flag and fuel group.
+    columns:
+      - name: energy_source
+        description: Primary key, energy source key.
+        data_tests:
+          - unique
+          - not_null
+      - name: energy_source_name
+        description: Display name.
+      - name: is_renewable
+        description: Whether the source counts as renewable.
+      - name: fuel_group
+        description: Fuel group for coarser charts (wind, solar, coal, gas, ...).
+      - name: sort_order
+        description: Order for stacked charts, renewables first.

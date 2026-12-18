@@ -1,0 +1,49 @@
+version: 2
+
+sources:
+  - name: smard
+    description: >
+      Raw SMARD (Bundesnetzagentur) market data, loaded in full from the committed Parquet
+      files in data/raw. Licence CC BY 4.0; source: Bundesnetzagentur | SMARD.de.
+    schema: raw
+    loaded_at_field: timestamp_utc
+    freshness:
+      warn_after: {count: 36, period: hour}
+    tables:
+      - name: smard_generation
+        description: Realised net generation per hour, one column per energy source, MWh.
+        columns: &smard_lineage
+          - name: timestamp_utc
+            description: Start of the hour, UTC.
+            data_tests: [not_null]
+          - name: timestamp_local
+            description: Start of the hour in Europe/Berlin, ISO 8601 with UTC offset.
+          - name: _source_file
+            description: Parquet file the row was loaded from.
+          - name: _extracted_at
+            description: When the partition's content was extracted (from its manifest).
+          - name: _loaded_at
+            description: When the load job ran.
+      - name: smard_prices
+        description: Day-ahead market price for the DE-LU bidding zone, EUR/MWh.
+        columns: *smard_lineage
+      - name: smard_load
+        description: Total grid load (Netzlast), MWh per hour.
+        columns: *smard_lineage
+
+  - name: open_meteo
+    description: Raw hourly weather from Open-Meteo for five German locations.
+    schema: raw
+    loaded_at_field: timestamp_utc
+    freshness:
+      warn_after: {count: 36, period: hour}
+    tables:
+      - name: weather_hourly
+        description: One row per location per hour.
+        columns:
+          - name: location
+            description: Location name.
+            data_tests: [not_null]
+          - name: timestamp_utc
+            description: Start of the hour, UTC.
+            data_tests: [not_null]

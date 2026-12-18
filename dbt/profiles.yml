@@ -1,0 +1,37 @@
+# No secrets here: only project and dataset names.
+# BigQuery signs in with Application Default Credentials: `gcloud auth application-default login`
+# in Codespaces, Workload Identity Federation in GitHub Actions.
+de_power_market:
+  target: duckdb
+  outputs:
+    duckdb:
+      type: duckdb
+      path: "{{ env_var('ETL_DUCKDB_PATH', '../data/warehouse.duckdb') }}"
+      threads: 4
+      settings:
+        TimeZone: UTC
+    lint:
+      # In-memory DuckDB used by sqlfluff's dbt templater to compile models.
+      type: duckdb
+      path: ":memory:"
+    bigquery:
+      type: bigquery
+      method: oauth
+      project: "{{ env_var('GCP_PROJECT', 'set-GCP_PROJECT') }}"
+      dataset: analytics
+      location: "{{ env_var('BQ_LOCATION', 'EU') }}"
+      threads: 4
+      job_execution_timeout_seconds: 600
+      job_retries: 2
+      priority: interactive
+    snowflake:
+      # Optional second target. Browser SSO: no password stored anywhere.
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT', 'set-SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER', 'set-SNOWFLAKE_USER') }}"
+      authenticator: externalbrowser
+      role: "{{ env_var('SNOWFLAKE_ROLE', 'SYSADMIN') }}"
+      warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE', 'COMPUTE_WH') }}"
+      database: "{{ env_var('SNOWFLAKE_DATABASE', 'DE_POWER') }}"
+      schema: analytics
+      threads: 4

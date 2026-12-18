@@ -1,0 +1,70 @@
+version: 2
+
+models:
+  - name: int_generation_hourly_wide
+    description: >
+      One row per hour with a generation column per energy source (MWh), total generation,
+      renewable generation and the renewable share of generation.
+    columns:
+      - name: hour_utc
+        description: Hour key, start of the hour in UTC.
+        data_tests: [unique, not_null]
+      - name: timestamp_local
+        description: Start of the hour in Europe/Berlin, ISO 8601 with offset.
+      - name: date_local
+        description: German calendar date of the hour.
+      - name: hour_local
+        description: German local hour of day, 0-23.
+      - name: wind_onshore_mwh
+        description: Onshore wind generation, MWh.
+      - name: wind_offshore_mwh
+        description: Offshore wind generation, MWh.
+      - name: solar_mwh
+        description: Solar PV generation, MWh.
+      - name: biomass_mwh
+        description: Biomass generation, MWh.
+      - name: hydro_mwh
+        description: Run-of-river and reservoir hydro generation, MWh.
+      - name: other_renewables_mwh
+        description: Other renewable generation, MWh.
+      - name: lignite_mwh
+        description: Lignite generation, MWh.
+      - name: hard_coal_mwh
+        description: Hard coal generation, MWh.
+      - name: gas_mwh
+        description: Natural gas generation, MWh.
+      - name: nuclear_mwh
+        description: Nuclear generation, MWh (zero after April 2023).
+      - name: pumped_storage_mwh
+        description: Pumped storage generation, MWh.
+      - name: other_conventional_mwh
+        description: Other conventional generation, MWh.
+      - name: total_generation_mwh
+        description: Sum of all sources, MWh.
+      - name: renewable_generation_mwh
+        description: Sum of renewable sources, MWh.
+      - name: renewable_share
+        description: Renewable generation divided by total generation, 0-1.
+
+  - name: int_weather_hourly_de
+    description: Average of the five weather locations per hour, as a Germany-wide proxy.
+    columns:
+      - name: hour_utc
+        description: Hour key, start of the hour in UTC.
+        data_tests: [unique, not_null]
+      - name: timestamp_local
+        description: Start of the hour in Europe/Berlin, ISO 8601 with offset.
+      - name: date_local
+        description: German calendar date of the hour.
+      - name: hour_local
+        description: German local hour of day, 0-23.
+      - name: avg_temperature_2m_c
+        description: Mean temperature at 2 m across locations, degrees Celsius.
+      - name: avg_wind_speed_100m_ms
+        description: Mean wind speed at 100 m across locations, m/s.
+      - name: avg_shortwave_radiation_wm2
+        description: Mean shortwave radiation across locations, W/m².
+      - name: avg_sunshine_duration_s
+        description: Mean sunshine seconds in the hour across locations.
+      - name: location_count
+        description: Number of locations with a row for the hour (expected 5).

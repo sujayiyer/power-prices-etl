@@ -1,0 +1,168 @@
+version: 2
+
+# Contract column types differ by engine name, so they are chosen per target.
+# BigQuery: TIMESTAMP / FLOAT64 / INT64 / STRING / BOOL; DuckDB: TIMESTAMPTZ / DOUBLE / ...
+
+models:
+  - name: rpt_negative_price_hours
+    description: >
+      Every hour with a negative day-ahead price, with renewable share, generation and weather. Feeds the negative-price-hours-per-month chart. Contract enforced.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: hour_utc
+        description: Primary key. Start of the hour, UTC.
+        data_type: "{{ 'timestamp' if target.type == 'bigquery' else 'timestamptz' }}"
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fct_power_hourly')
+                field: hour_utc
+      - name: date_key
+        description: German calendar date.
+        data_type: date
+        data_tests:
+          - not_null
+      - name: hour_of_day
+        description: German local hour, 0-23.
+        data_type: "{{ 'int64' if target.type == 'bigquery' else 'integer' }}"
+        data_tests:
+          - not_null
+      - name: timestamp_local
+        description: Start of the hour in Europe/Berlin.
+        data_type: "{{ 'string' if target.type == 'bigquery' else 'varchar' }}"
+      - name: month_start_date
+        description: First day of the month, for monthly bars.
+        data_type: date
+      - name: year_number
+        description: Calendar year, for year-on-year comparison.
+        data_type: "{{ 'int64' if target.type == 'bigquery' else 'integer' }}"
+      - name: day_name
+        description: Weekday name.
+        data_type: "{{ 'string' if target.type == 'bigquery' else 'varchar' }}"
+      - name: is_weekend
+        description: Saturday or Sunday.
+        data_type: "{{ 'bool' if target.type == 'bigquery' else 'boolean' }}"
+      - name: is_public_holiday
+        description: German nationwide public holiday.
+        data_type: "{{ 'bool' if target.type == 'bigquery' else 'boolean' }}"
+      - name: price_eur_mwh
+        description: Day-ahead price, EUR/MWh; always below zero here.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: -500
+                max_value: 0
+              config:
+                severity: error
+      - name: load_mwh
+        description: Grid load, MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: wind_mwh
+        description: Wind generation, MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: solar_mwh
+        description: Solar generation, MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: total_generation_mwh
+        description: Total generation, MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: renewable_share
+        description: Renewable share of generation, 0-1.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: residual_load_mwh
+        description: Load minus wind and solar, MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: avg_wind_speed_100m_ms
+        description: Mean wind speed at 100 m, m/s.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: avg_shortwave_radiation_wm2
+        description: Mean shortwave radiation, W/m².
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: avg_temperature_2m_c
+        description: Mean temperature at 2 m, degrees Celsius.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+
+  - name: rpt_daily_summary
+    description: >
+      One row per German day: average, minimum and maximum price, negative-price hours, energy totals and renewable share. Feeds the daily summary table. Contract enforced.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: date_key
+        description: Primary key, German calendar date.
+        data_type: date
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: day_name
+        description: Weekday name.
+        data_type: "{{ 'string' if target.type == 'bigquery' else 'varchar' }}"
+      - name: is_working_day
+        description: Monday to Friday and not a public holiday.
+        data_type: "{{ 'bool' if target.type == 'bigquery' else 'boolean' }}"
+      - name: hours_count
+        description: Hours in the day, 24, or 23/25 on clock-change days.
+        data_type: "{{ 'int64' if target.type == 'bigquery' else 'integer' }}"
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 23
+                max_value: 25
+              config:
+                severity: warn
+      - name: avg_price_eur_mwh
+        description: Mean hourly day-ahead price (unweighted), EUR/MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: min_price_eur_mwh
+        description: Lowest hourly price, EUR/MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: max_price_eur_mwh
+        description: Highest hourly price, EUR/MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: negative_price_hours
+        description: Hours with a price below zero.
+        data_type: "{{ 'int64' if target.type == 'bigquery' else 'integer' }}"
+      - name: load_mwh
+        description: Total grid load over the day, MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: total_generation_mwh
+        description: Total generation over the day, MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: renewable_generation_mwh
+        description: Renewable generation over the day, MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: renewable_share
+        description: Renewable share of the day's generation, 0-1.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+                max_value: 1
+              config:
+                severity: warn
+      - name: wind_mwh
+        description: Wind generation over the day, MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: solar_mwh
+        description: Solar generation over the day, MWh.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: avg_temperature_2m_c
+        description: Mean temperature, degrees Celsius.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: avg_wind_speed_100m_ms
+        description: Mean wind speed at 100 m, m/s.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: sunshine_hours
+        description: Mean sunshine over the five locations, hours.
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"

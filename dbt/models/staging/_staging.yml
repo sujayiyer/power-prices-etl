@@ -1,0 +1,95 @@
+version: 2
+
+models:
+  - name: stg_smard__generation
+    description: SMARD generation unpivoted to one row per hour per energy source, in MWh.
+    columns:
+      - name: hour_source_key
+        description: Hour key for this grain, UTC hour start and energy source.
+        data_tests: [unique, not_null]
+      - name: hour_utc
+        description: Start of the hour, UTC.
+        data_tests: [not_null]
+      - name: timestamp_local
+        description: Start of the hour in Europe/Berlin, ISO 8601 with offset.
+      - name: date_local
+        description: German calendar date of the hour.
+      - name: hour_local
+        description: German local hour of day, 0-23.
+      - name: energy_source
+        description: Energy source key, see dim_energy_source.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["wind_onshore", "wind_offshore", "solar", "biomass", "hydro", "other_renewables", "lignite", "hard_coal", "gas", "nuclear", "pumped_storage", "other_conventional"]
+      - name: generation_mwh
+        description: Net generation in the hour, MWh. Null where SMARD has no value yet.
+      - name: extracted_at
+        description: When the raw partition was extracted.
+
+  - name: stg_smard__prices
+    description: Day-ahead price per hour for the DE-LU bidding zone, EUR/MWh.
+    columns:
+      - name: hour_utc
+        description: Hour key, start of the hour in UTC.
+        data_tests: [unique, not_null]
+      - name: timestamp_local
+        description: Start of the hour in Europe/Berlin, ISO 8601 with offset.
+      - name: date_local
+        description: German calendar date of the hour.
+      - name: hour_local
+        description: German local hour of day, 0-23.
+      - name: price_eur_mwh
+        description: Day-ahead price, EUR/MWh. Can be negative.
+      - name: extracted_at
+        description: When the raw partition was extracted.
+
+  - name: stg_smard__load
+    description: Total grid load (Netzlast) per hour, MWh.
+    columns:
+      - name: hour_utc
+        description: Hour key, start of the hour in UTC.
+        data_tests: [unique, not_null]
+      - name: timestamp_local
+        description: Start of the hour in Europe/Berlin, ISO 8601 with offset.
+      - name: date_local
+        description: German calendar date of the hour.
+      - name: hour_local
+        description: German local hour of day, 0-23.
+      - name: load_mwh
+        description: Grid load in the hour, MWh.
+      - name: extracted_at
+        description: When the raw partition was extracted.
+
+  - name: stg_open_meteo__weather
+    description: Hourly weather per location.
+    columns:
+      - name: location_hour_key
+        description: Hour key for this grain, location and UTC hour start.
+        data_tests: [unique, not_null]
+      - name: location
+        description: Location name (hamburg, berlin, cologne, frankfurt, munich).
+      - name: latitude
+        description: Requested latitude.
+      - name: longitude
+        description: Requested longitude.
+      - name: hour_utc
+        description: Start of the hour, UTC.
+        data_tests: [not_null]
+      - name: timestamp_local
+        description: Start of the hour in Europe/Berlin, ISO 8601 with offset.
+      - name: date_local
+        description: German calendar date of the hour.
+      - name: hour_local
+        description: German local hour of day, 0-23.
+      - name: temperature_2m_c
+        description: Air temperature at 2 m, degrees Celsius.
+      - name: wind_speed_100m_ms
+        description: Wind speed at 100 m (hub height), m/s.
+      - name: shortwave_radiation_wm2
+        description: Mean shortwave (solar) radiation over the preceding hour, W/m².
+      - name: sunshine_duration_s
+        description: Seconds of sunshine in the hour.
+      - name: extracted_at
+        description: When the raw partition was extracted.
