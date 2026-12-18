@@ -47,11 +47,12 @@ def _png(fig) -> str:
     return base64.b64encode(buf.getvalue()).decode()
 
 
-def _bar(labels, values, ylabel, fmt="{:,.0f}") -> str:
+def _bar(labels, values, ylabel, fmt="{:,.0f}", xlabel="") -> str:
     fig, ax = plt.subplots(figsize=(7, 3.2))
     bars = ax.bar([str(x) for x in labels], values, color=SERIES[0], width=0.6)
     ax.bar_label(bars, labels=[fmt.format(v) for v in values], color=TEXT, fontsize=9, padding=2)
     ax.set_ylabel(ylabel)
+    ax.set_xlabel(xlabel)
     ax.grid(axis="x", visible=False)
     return _png(fig)
 
@@ -117,25 +118,18 @@ def build_report(db_path: Path, out: Path) -> Path:
         )
     if by_share:
         charts["share"] = _bar(
-            [f"{int(r[0])}-{int(r[0]) + 10}%" for r in by_share],
+            [f"{int(r[0])}-{int(r[0]) + 10}" for r in by_share],
             [r[1] for r in by_share],
             "avg price, EUR/MWh",
+            xlabel="renewable share of generation, %",
         )
     if by_hour:
         fig, ax = plt.subplots(figsize=(7, 3.4))
         years = sorted({r[0] for r in by_hour})[-4:]
         for i, y in enumerate(years):
             pts = [(r[1], r[2]) for r in by_hour if r[0] == y]
-            ax.plot([p[0] for p in pts], [p[1] for p in pts], color=SERIES[i], lw=2)
-            ax.annotate(
-                str(y),
-                (pts[-1][0], pts[-1][1]),
-                xytext=(4, 0),
-                textcoords="offset points",
-                va="center",
-                color=TEXT,
-                fontsize=9,
-            )
+            ax.plot([p[0] for p in pts], [p[1] for p in pts], color=SERIES[i], lw=2, label=str(y))
+        ax.legend(frameon=False, ncols=len(years), loc="upper left")
         ax.set_xticks(range(0, 24, 3))
         ax.set_xlabel("hour of day (German time)")
         ax.set_ylabel("avg price, EUR/MWh")
