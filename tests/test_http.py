@@ -72,3 +72,14 @@ def test_responses_are_cached():
     assert f.get_json("https://example.test/a", {"q": 1}) == {"n": 1}
     assert f.get_json("https://example.test/a", {"q": 1}) == {"n": 1}
     assert len(calls) == 1
+
+
+def test_429_rate_limit_is_retried():
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(429) if len(calls) == 1 else httpx.Response(200, json={})
+
+    assert _fetcher(handler).get_json("https://example.test/x") == {}
+    assert len(calls) == 2

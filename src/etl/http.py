@@ -20,8 +20,10 @@ USER_AGENT = "de-power-market-etl/0.1 (batch ETL; +https://github.com)"
 
 
 def is_retryable(exc: BaseException) -> bool:
+    """5xx, 429 (rate limit) and network errors are retried; any other 4xx fails at once."""
     if isinstance(exc, httpx.HTTPStatusError):
-        return exc.response.status_code >= 500
+        code = exc.response.status_code
+        return code >= 500 or code == 429
     return isinstance(exc, httpx.TimeoutException | httpx.TransportError)
 
 
@@ -32,14 +34,14 @@ class Fetcher:
     def __init__(
         self,
         client: httpx.Client | None = None,
-        attempts: int = 5,
+        attempts: int = 7,
         wait: wait_base | None = None,
     ) -> None:
         self.client = client or httpx.Client(
             timeout=httpx.Timeout(30.0), headers={"User-Agent": USER_AGENT}
         )
         self.attempts = attempts
-        self.wait = wait if wait is not None else wait_exponential(multiplier=1, min=1, max=30)
+        self.wait = wait if wait is not None else wait_exponential(multiplier=1, min=2, max=120)
         self._cache: dict[str, Any] = {}
         self.calls = 0
 

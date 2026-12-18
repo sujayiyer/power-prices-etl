@@ -34,7 +34,7 @@ models:
       - name: gas_mwh
         description: Natural gas generation, MWh.
       - name: nuclear_mwh
-        description: Nuclear generation, MWh (zero after April 2023).
+        description: Nuclear generation, MWh (null after the shutdown on 15 April 2023).
       - name: pumped_storage_mwh
         description: Pumped storage generation, MWh.
       - name: other_conventional_mwh

@@ -90,7 +90,7 @@ models:
         description: Natural gas generation, MWh.
         data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
       - name: nuclear_mwh
-        description: Nuclear (zero after 15 April 2023) generation, MWh.
+        description: Nuclear generation (null after the shutdown on 15 April 2023), MWh.
         data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
       - name: pumped_storage_mwh
         description: Pumped storage generation, MWh.

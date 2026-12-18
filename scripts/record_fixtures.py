@@ -20,12 +20,15 @@ API_DIR = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "api"
 
 
 def main() -> None:
-    shutil.rmtree(API_DIR, ignore_errors=True)
-    fetcher = RecordingFetcher(API_DIR)
+    tmp = API_DIR.with_name("api.tmp")
+    shutil.rmtree(tmp, ignore_errors=True)
+    fetcher = RecordingFetcher(tmp)
     for source in SOURCES:
         for day in ALL_DAYS:
             records, _ = extract(source, day, fetcher)
             print(source, day, len(records))
+    shutil.rmtree(API_DIR, ignore_errors=True)
+    tmp.rename(API_DIR)
     print(f"recorded {fetcher.calls} responses into {API_DIR}")
 
 
