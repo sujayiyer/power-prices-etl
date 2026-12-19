@@ -135,6 +135,8 @@ This loads the committed Parquet history into `data/warehouse.duckdb`, builds an
 
 ### BigQuery
 
+BigQuery is optional. Until the three repository variables below exist, the daily pipeline still extracts, validates and commits data, and skips the BigQuery load and dbt build with a notice.
+
 1. Create a Google Cloud project and open BigQuery. With no billing account it runs as the **sandbox**: free, no card.
 2. In Codespaces, sign in with your own Google account. Nothing is written to the repo.
    ```bash

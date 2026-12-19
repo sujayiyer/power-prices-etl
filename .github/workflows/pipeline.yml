@@ -25,6 +25,9 @@ permissions:
   contents: read
 
 env:
+  # BigQuery is optional: steps 4-5 run only once these repository variables are set
+  # (see README, "BigQuery"). Until then the pipeline extracts, validates and commits data.
+  BQ_ENABLED: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' && vars.GCP_SERVICE_ACCOUNT != '' && vars.GCP_PROJECT != '' }}
   GCP_PROJECT: ${{ vars.GCP_PROJECT }}
   BQ_LOCATION: ${{ vars.BQ_LOCATION || 'EU' }}
   DBT_PROFILES_DIR: ${{ github.workspace }}/dbt
@@ -85,6 +88,7 @@ jobs:
           fi
 
       - name: Sign in to Google Cloud (Workload Identity Federation)
+        if: env.BQ_ENABLED == 'true'
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
@@ -92,19 +96,29 @@ jobs:
           project_id: ${{ vars.GCP_PROJECT }}
 
       - name: 4. Load raw tables to BigQuery and compare counts
+        if: env.BQ_ENABLED == 'true'
         run: uv run etl load --target bigquery | tee load_results.txt
 
       - name: dbt deps
+        if: env.BQ_ENABLED == 'true'
         working-directory: dbt
         run: uv run dbt deps
 
       - name: 5. dbt build on BigQuery
+        if: env.BQ_ENABLED == 'true'
         working-directory: dbt
         run: uv run dbt build --target bigquery
 
       - name: Source freshness (warn only)
+        if: env.BQ_ENABLED == 'true'
         working-directory: dbt
         run: uv run dbt source freshness --target bigquery --output target/sources.json
+
+      - name: BigQuery not configured
+        if: env.BQ_ENABLED != 'true'
+        run: |
+          echo "::notice::BigQuery skipped: set GCP_PROJECT, GCP_SERVICE_ACCOUNT and GCP_WORKLOAD_IDENTITY_PROVIDER repository variables to enable it."
+          echo "BigQuery load and dbt build skipped: not configured (see README)." > load_results.txt
 
       - name: 6. Job summary
         if: always()
