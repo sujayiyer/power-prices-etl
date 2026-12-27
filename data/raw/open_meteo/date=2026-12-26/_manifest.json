@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-26",
+  "extracted_at": "2026-12-27T13:08:04+00:00",
+  "file": "open_meteo/date=2026-12-26/part.parquet",
+  "row_count": 120,
+  "sha256": "3b4a0e4e47416a91ed3094f3df6b9b1a450c3025aa0bad5b4ba66461e814f98d",
+  "source": "open_meteo",
+  "source_urls": [
+    "https://api.open-meteo.com/v1/forecast?latitude=53.55%2C52.52%2C50.94%2C50.11%2C48.14&longitude=9.99%2C13.41%2C6.96%2C8.68%2C11.58&hourly=temperature_2m%2Cwind_speed_100m%2Cshortwave_radiation%2Csunshine_duration&start_date=2026-12-20&end_date=2026-12-26&timezone=GMT&wind_speed_unit=ms"
+  ]
+}
